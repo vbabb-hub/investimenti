@@ -19,9 +19,16 @@ def pct(s, alto=True):
 
 def dati_titolo(t):
     import yfinance as yf
-    try:
-        i = yf.Ticker(t).info or {}
-    except Exception:
+    i = {}
+    for _ in range(2):
+        try:
+            i = yf.Ticker(t).info or {}
+        except Exception:
+            i = {}
+        if i.get("marketCap"):
+            break
+        time.sleep(1)
+    if not i:
         return {}
     cap, fcf = i.get("marketCap") or 0, i.get("freeCashflow")
     return dict(roe=i.get("returnOnEquity"), om=i.get("operatingMargins"), rg=i.get("revenueGrowth"),
@@ -75,18 +82,29 @@ def motivi(r, lato):
         if r.si == r.si and r.si: w.append(f"Interesse short già al {r.si*100:.0f}% del flottante")
     return w or ["Punteggio complessivo nel gruppo migliore"]
 
+def scheda(r, lato):
+    return dict(t=r.t, n=r.n, p=r.price, sma=r.sma, s=round(r.score, 1), w=motivi(r, lato),
+                b={k: int(round(r["b_" + k])) for k in PESI}, sett=r.sett if isinstance(r.sett, str) else "n.d.")
+
 def scegli(df, lato):
+    """Prende i migliori per punteggio, max 2 per settore noto. Se mancano candidati
+    (settore sconosciuto o pochi titoli), completa con i successivi ignorando il limite."""
     d = punteggio(df, lato).sort_values("score", ascending=False)
-    out, per = [], {}
+    out, per, resto = [], {}, []
     for _, r in d.iterrows():
-        s = r.sett if isinstance(r.sett, str) else "?"
-        if per.get(s, 0) >= MAX_SETTORE:
+        s = r.sett if isinstance(r.sett, str) else None
+        if s is not None and per.get(s, 0) >= MAX_SETTORE:
+            resto.append(r)
             continue
-        per[s] = per.get(s, 0) + 1
-        out.append(dict(t=r.t, n=r.n, p=r.price, sma=r.sma, s=round(r.score, 1), w=motivi(r, lato),
-                        b={k: int(round(r["b_" + k])) for k in PESI}, sett=s))
+        if s is not None:
+            per[s] = per.get(s, 0) + 1
+        out.append(scheda(r, lato))
         if len(out) == TOP:
+            return out
+    for r in resto:
+        if len(out) >= TOP:
             break
+        out.append(scheda(r, lato))
     return out
 
 def storico(oggi, righe):
@@ -139,7 +157,8 @@ def main():
         return blocchi(p)
     long, short = scegli(prepara(lg, "long"), "long"), scegli(prepara(sh, "short"), "short")
     oggi = dt.date.today().isoformat()
-    out = dict(updated=dt.datetime.utcnow().isoformat(timespec="minutes") + "Z", pool=[len(lg), len(sh)],
+    fond = [sum(1 for v in info.values() if v.get("roe") is not None or v.get("fpe") is not None or v.get("om") is not None), len(info)]
+    out = dict(updated=dt.datetime.utcnow().isoformat(timespec="minutes") + "Z", pool=[len(lg), len(sh)], fond=fond,
                long=long, short=short,
                storico=storico(dict(d=oggi, long=[[x["t"], x["p"]] for x in long], short=[[x["t"], x["p"]] for x in short]), az["rows"]))
     json.dump(out, open("dati/consigli.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

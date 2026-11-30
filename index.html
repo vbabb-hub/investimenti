@@ -234,7 +234,7 @@ function drawC(){
  $("ch").innerHTML='<div class="sub" style="margin-bottom:6px">Come sono andati i candidati proposti in passato (media dei 5 titoli)</div><table><thead><tr><th>Data</th><th>Giorni</th><th>Acquisto</th><th>Short</th></tr></thead><tbody>'+h.map(r=>`<tr><td>${r.d.split("-").reverse().join("/")}</td><td>${r.g}</td><td class="${pk(r.l)}">${pc(r.l)}</td><td class="${pk(r.s)}">${pc(r.s)}</td></tr>`).join("")+"</tbody></table>";
 }
 async function loadC(){
- try{CO=await getJ("consigli");$("cst").textContent="Aggiornati il "+ts(CO.updated)+". Scelti tra "+CO.pool[0]+" titoli in trend positivo e "+CO.pool[1]+" in trend negativo, max 2 per settore.";drawC()}catch(e){$("cst").textContent="Candidati non ancora disponibili."}
+ try{CO=await getJ("consigli");$("cst").textContent="Aggiornati il "+ts(CO.updated)+". Scelti tra "+CO.pool[0]+" titoli in trend positivo e "+CO.pool[1]+" in trend negativo, max 2 per settore. Bilanci disponibili per "+(CO.fond?CO.fond[0]+" titoli su "+CO.fond[1]:"n.d.")+(CO.fond&&CO.fond[0]<CO.fond[1]/2?" (pochi: punteggi poco affidabili)":"")+".";drawC()}catch(e){$("cst").textContent="Candidati non ancora disponibili."}
 }
 [["cL","long"],["cS","short"]].forEach(([id,k])=>$(id).addEventListener("click",()=>{cs=k;$("cL").setAttribute("aria-pressed",k=="long");$("cS").setAttribute("aria-pressed",k=="short");drawC()}));
 build();update();sync();fxStatus();loadM();loadC();
